@@ -1,20 +1,7 @@
-# STP transparency (L2CP xSTP tunneling) demo — Nokia SR Linux 7220 IXR-D1
-#
-# Two Linux STP bridges (h1, h2) are connected back-to-back AND through a
-# mac-vrf on the D1 — a physical triangle. The DUT boots with plain L2
-# bridging and L2CP tunneling OFF, so the loop is INVISIBLE to STP.
-# Enabling xstp tunneling (see README, step 2) lets the hosts' STP see the
-# parallel path and prune the link through the D1.
-#
-#        h1 ───────────── h2          h1: bridge prio 4096  -> root
-#          \             /            h2: bridge prio 32768
-#      e1-1 \           / e1-2        eth1 (to DUT): STP cost 200
-#            [   dut   ]              eth2 (direct): STP cost 2
-#            mac-vrf mv1              -> direct link preferred, D1 path pruned
-#
-# SAFETY: hosts intentionally get NO IP addresses and IPv6 is disabled.
-# While tunneling is off, the triangle is an undetected L2 loop — any
-# flooded frame would circulate forever. Add IPs only after step 2 (README).
+# STP transparency (L2CP xSTP tunneling) on a Nokia SR Linux 7220 IXR-D1.
+# Two Linux STP bridges, connected back-to-back AND through a mac-vrf on the
+# D1. The D1 tunnels BPDUs transparently (configs/dut.cfg), so STP sees the
+# triangle and blocks the redundant leg through the switch. See README.md.
 name: stp-transparency
 topology:
   nodes:
@@ -27,7 +14,6 @@ topology:
       kind: linux
       image: ghcr.io/srl-labs/network-multitool:latest
       exec:
-        - sysctl -qw net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1
         - ip link add br0 type bridge stp_state 1 priority 4096
         - ip link set eth1 master br0
         - ip link set eth2 master br0
@@ -35,11 +21,11 @@ topology:
         - ip link set eth1 up
         - ip link set eth2 up
         - ip link set br0 up
+        - ip addr add 10.0.0.1/24 dev br0
     h2:
       kind: linux
       image: ghcr.io/srl-labs/network-multitool:latest
       exec:
-        - sysctl -qw net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1
         - ip link add br0 type bridge stp_state 1 priority 32768
         - ip link set eth1 master br0
         - ip link set eth2 master br0
@@ -47,6 +33,7 @@ topology:
         - ip link set eth1 up
         - ip link set eth2 up
         - ip link set br0 up
+        - ip addr add 10.0.0.2/24 dev br0
   links:
     - endpoints: [dut:e1-1, h1:eth1]   # h1 <-> D1
     - endpoints: [dut:e1-2, h2:eth1]   # h2 <-> D1
